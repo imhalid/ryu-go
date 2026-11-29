@@ -281,6 +281,56 @@ func TestTableGroupPages(t *testing.T) {
 	}
 }
 
+// A group heading stays at the view's leading edge when the table is wider
+// than its view: before and after the table scrolls sideways, its label
+// starts near the view's left, not in the middle of the heading's width.
+func TestTableGroupHeadingScrolls(t *testing.T) {
+	type rec struct {
+		id         int
+		name, team string
+	}
+	rows := []rec{{1, "Ada", "Mobile"}, {2, "Bora", "Mobile"}, {3, "Cem", "Mobile"}, {4, "Defne", "Growth"}}
+	text := func(f func(rec) string) func(rec) any { return func(r rec) any { return f(r) } }
+	cols := []Column[rec]{
+		{Title: "Name", Value: text(func(r rec) string { return r.name })},
+		{Title: "Team", Value: text(func(r rec) string { return r.team })},
+		{Title: "Notes", Value: text(func(r rec) string { return "-" })},
+	}
+	st := &TableState{Widths: map[string]float32{"Name": 300, "Team": 300, "Notes": 300}}
+	tt := ui.NewTester(func(c *ui.Context) {
+		Root(c, Options{})
+		ui.Column(c).Padding(20).Children(func() {
+			ui.Column(c).Width(320).Children(func() {
+				Table(c.Key("t"), st, cols, rows, TableOptions[rec]{
+					Key: func(r rec) any { return r.id }, Height: 300,
+					Group: func(r rec) string { return "Team " + r.team },
+				})
+			})
+		})
+	}, 600, 400)
+	tt.Advance(500 * time.Millisecond)
+	// the heading's button is labeled with its text, so the count is found:
+	// the view starts at x 20, and before the count come the chevron, the
+	// label and the padding
+	starts := func(when string) {
+		t.Helper()
+		r, ok := tt.Find("3")
+		if !ok {
+			t.Fatalf("%s: no count in %v", when, tt.Texts())
+		}
+		if r.X < 20 || r.X > 20+160 {
+			t.Fatalf("%s: the heading's count is at x %v, want near the view's left (20)", when, r.X)
+		}
+	}
+	starts("unscrolled")
+	tt.Wheel(150, 200, 400, 0)
+	tt.Advance(500 * time.Millisecond)
+	if r, ok := tt.Find("Notes"); !ok || r.X > 340 {
+		t.Fatalf("the table didn't scroll: the Notes header is at %v", r)
+	}
+	starts("scrolled")
+}
+
 // reorderTester is a table of five rows the user can move, which the
 // test's Reorder moves in its slice as an app would.
 func reorderTester(t *testing.T, group bool) (*TableState, *[]string, *[][2]int, *ui.Tester) {
