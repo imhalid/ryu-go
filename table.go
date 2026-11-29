@@ -1687,8 +1687,12 @@ func (f *tableFrame[R]) heading(g string, y float32, moved bool, viewW, viewH fl
 	}
 	open := !s.Collapsed[g]
 	wrap.Children(func() {
+		// ButtonBase centers its children: the row, as wide as the view, would
+		// sit in the middle of a heading wider than it (a table that scrolls
+		// sideways). It starts at the leading edge, where its translate keeps
+		// it in view.
 		b := ui.ButtonBase(c.Key("g")).Label(label).Expanded(open).Width(f.total).Height(m.head).Shrink(0).
-			Cursor(ui.CursorPointer).FocusRing(false)
+			Justify(ui.Start).Cursor(ui.CursorPointer).FocusRing(false)
 		bg := Mix(cl.TableBg, cl.Text, 0.025)
 		if b.Hovered() {
 			bg = Mix(cl.TableBg, cl.Text, 0.045)
