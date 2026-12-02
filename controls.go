@@ -200,7 +200,22 @@ func Choice[T comparable](c *ui.Context, selected *T, value T, title, desc strin
 	e := ui.RadioBase(c, selected, value).Disabled(o.Disabled).Label(title)
 	on := *selected == value
 	e.Gap(10).AlignItems(ui.Start).Padding(12, 14).Radius(t.R(RadiusControl)).Cursor(ui.CursorPointer).FocusRing(false).MinWidth(0)
+	if t.glass {
+		// chosen, a sheet of glass fades in where the well was
+		show := e.AnimateTo("glass-on", b2f(on), ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut})
+		if show > 0.001 {
+			sc := &glassScene{melt: 1, pal: glassColors(t, ui.Color{}, false), fade: 1 - show}
+			radius := t.R(RadiusControl)
+			drawGlass(e, func(w, h float32) *glassScene {
+				sc.n = 0
+				sc.add(ui.Rect{W: w, H: h}, radius, 0)
+				return sc
+			})
+		}
+	}
 	switch {
+	case on && t.glass:
+		e.Background(glassBack).Border(1, ui.Color{})
 	case on:
 		e.LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(1, cl.ControlBorder)
 		t.Shadows.ShadowRaised.Apply(e)
@@ -285,6 +300,11 @@ func Switch(c *ui.Context, on *bool, o SwitchOptions) ui.Element {
 			ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Radius(t.Pill(22)).
 				LinearGradient(t.accentFill()).Opacity(lit)
 			k := ui.Box(c).Absolute().Left(2).Top(2).Size(w, 18).Radius(t.Pill(18)).Translate(x, 0)
+			if t.glass {
+				// held, the knob of glass turns clear: the track shows through it
+				t.glassKnob(k, glassHeld(track, pressed), 0)
+				return
+			}
 			t.knob(k)
 			t.Shadows.KnobShadow.Apply(k)
 		})
@@ -385,6 +405,9 @@ func Segmented(c *ui.Context, selected *int, labels []string, o SegmentedOptions
 		}
 	}
 	wave.run(c, tr, waveSmall)
+	if (sb.W == 0 || tb.W == 0) && t.glass {
+		return tr // the glass comes in the next frame, once placed
+	}
 	if sb.W == 0 || tb.W == 0 {
 		segs[sel].LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
 		t.Shadows.ShadowRaised.Apply(segs[sel])
@@ -392,7 +415,8 @@ func Segmented(c *ui.Context, selected *int, labels []string, o SegmentedOptions
 	}
 	placed := ui.Local(tr, "placed", func() bool { return false })
 	x, w := sb.X-tb.X, sb.W
-	if keys || !*placed {
+	jump := keys || !*placed
+	if jump {
 		x, w = tr.Jump("pill-x", x), tr.Jump("pill-w", w)
 		*placed = true
 	} else {
@@ -402,11 +426,19 @@ func Segmented(c *ui.Context, selected *int, labels []string, o SegmentedOptions
 	// back as it is let go
 	sq := tr.AnimateTo("squeeze", b2f(held), springSqueeze)
 	pill := ui.Rect{X: x + 2*sq, Y: sb.Y - tb.Y + sq, W: w - 4*sq, H: sb.H - 2*sq}
-	// the separators the pill passes over go out as it does
+	// the separators the pill passes over go out as it does (as the glass
+	// flowing after it does, in glass)
+	l, r := pill.X, pill.X+pill.W
+	if t.glass {
+		l, r = t.glassPill(tr, pill, inner, jump)
+	}
 	for _, sep := range seps {
-		if b := sep.LayoutBounds(); b.W > 0 && b.X-tb.X > pill.X-2 && b.X-tb.X < pill.X+pill.W+2 {
+		if b := sep.LayoutBounds(); b.W > 0 && b.X-tb.X > l-2 && b.X-tb.X < r+2 {
 			sep.Opacity(0)
 		}
+	}
+	if t.glass {
+		return tr
 	}
 	tr.Draw(func(p *ui.Painter, r ui.Rect) {
 		pr := ui.Rect{X: r.X + pill.X, Y: r.Y + pill.Y, W: pill.W, H: pill.H}
@@ -544,12 +576,17 @@ func Slider(c *ui.Context, value *float64, lo, hi float64, o SliderOptions) ui.E
 				ui.Box(c).Absolute().Left(-k / 2).RightPercent(100 * (1 - frac)).Top(y).Height(track).
 					Radius(t.Pill(float32(track))).LinearGradient(t.accentFill())
 				kn := ui.Box(c).Absolute().LeftPercent(100*frac).Top(3).Size(k, k).Radius(t.Pill(k)).Translate(-k/2, 0)
-				t.knob(kn)
-				sh := t.Shadows.KnobShadowLg
-				if focus {
-					sh = t.Shadows.FocusRing.With(t.Shadows.KnobDrop...)
+				if t.glass {
+					// held, the knob of glass turns clear over the track
+					t.glassKnob(kn, glassHeld(s, pressed), kn.AnimateTo("focus", b2f(focus), *springPop))
+				} else {
+					t.knob(kn)
+					sh := t.Shadows.KnobShadowLg
+					if focus {
+						sh = t.Shadows.FocusRing.With(t.Shadows.KnobDrop...)
+					}
+					sh.Apply(kn)
 				}
-				sh.Apply(kn)
 				sc := kn.Animate("held", 1+0.12*b2f(pressed), 150*time.Millisecond)
 				kn.Scale(sc, sc)
 			})

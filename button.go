@@ -35,16 +35,27 @@ type ButtonOptions struct {
 	Disabled bool
 	// Block stretches the button across the row.
 	Block bool
+	// Glass makes this button a drop of liquid glass, as a scope with
+	// Options.Glass makes all of them: clear, tinted with Color, or the
+	// color's own when Solid. It swells under the pointer and gives when
+	// held, and what is under its edge bends.
+	//
+	//	ryugo.Button(c.Key("share"), "Share", ryugo.ButtonOptions{Color: t.Colors.Accent, Glass: true})
+	Glass bool
 }
 
 // Button is a raised pill button: a single kind, as tall as the fields of
-// the same size step (control-h). Clicked reports that it was pressed.
+// the same size step (control-h), or a drop of liquid glass (Glass, or a
+// scope's Options.Glass). Clicked reports that it was pressed.
 //
 //	if ryugo.Button(c.Key("export"), "Export", ryugo.ButtonOptions{Color: t.Colors.Accent, Variant: ryugo.Solid}).Clicked() {
 //		...
 //	}
 func Button(c *ui.Context, label string, o ButtonOptions) ui.Element {
 	t := sizedFrom(c, o.Size)
+	if o.Glass && !t.glass {
+		t = scoped(c, Options{Size: o.Size, Glass: true})
+	}
 	m := t.Metrics
 
 	e := ui.ButtonBase(c).Label(label).Center().Height(m.BtnH).Gap(m.BtnGap).Radius(t.Pill(m.BtnH)).Cursor(ui.CursorPointer)
@@ -112,6 +123,11 @@ func (t *Tokens) buttonFace(e ui.Element, tint ui.Color, variant Variant, danger
 		solid = variant != Soft
 	}
 	text = cl.Text
+	if t.glass {
+		pal := glassColors(t, tint, solid)
+		t.glassy(e, pal, s)
+		return pal.text, solid
+	}
 	switch {
 	case tint == (ui.Color{}):
 		t.raised(e, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, t.Shadows.ControlShadow, s)

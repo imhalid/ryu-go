@@ -639,9 +639,13 @@ func (f *tableFrame[R]) bar() {
 			in = clamp01((p - 0.3) / 0.7)
 		}
 		sel := ui.Row(c).Absolute().Left(0).Right(0).Top(2).Bottom(2).AlignItems(ui.Center).Gap(8).
-			Padding(0, 6, 0, 14).Radius(t.R(RadiusControl)).Opacity(in).Translate(0, 8*(1-p)).IgnoreInput(p < 0.5).
-			LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
-		t.Shadows.ControlShadow.Apply(sel)
+			Padding(0, 6, 0, 14).Radius(t.R(RadiusControl)).Opacity(in).Translate(0, 8*(1-p)).IgnoreInput(p < 0.5)
+		if t.glass {
+			t.glassy(sel, glassColors(t, ui.Color{}, false), raisedState{radius: t.R(RadiusControl)})
+		} else {
+			sel.LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
+			t.Shadows.ControlShadow.Apply(sel)
+		}
 		if o.HideSelectionBar {
 			sel.Invisible()
 		}
@@ -1161,9 +1165,13 @@ func (f *tableFrame[R]) headGhost(content func(lifted bool), w float32) {
 	ui.Overlay(c, func() {
 		x := d.pos.X - d.grab.X
 		g := ui.Row(c).Absolute().Left(x).Top(d.headTop).Width(w).Height(f.m.head).Padding(0, f.m.pad).
-			AlignItems(ui.Center).Gap(4).Radius(t.R(RadiusItem)).PassThrough().Cursor(ui.CursorGrabbing).
-			LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
-		t.Shadows.ShadowPop.Apply(g)
+			AlignItems(ui.Center).Gap(4).Radius(t.R(RadiusItem)).PassThrough().Cursor(ui.CursorGrabbing)
+		if t.glass {
+			t.glassy(g, glassColors(t, ui.Color{}, false), raisedState{radius: t.R(RadiusItem), lifted: true})
+		} else {
+			g.LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
+			t.Shadows.ShadowPop.Apply(g)
+		}
 		picked := ui.Local(g, "picked", func() bool { return false })
 		if !*picked {
 			*picked = true

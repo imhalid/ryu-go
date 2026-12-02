@@ -17,6 +17,9 @@ type State struct {
 	// Waves sends a wave through a button pressed (the Button card's other
 	// switch); on in the gallery.
 	Waves bool
+	// Glass makes the raised material liquid glass (the header's switch);
+	// on in the gallery.
+	Glass bool
 	// Accent is the brand color picked in the header, zero for Ryugo's blue.
 	Accent ui.Color
 	// Density and Round are the size step and the corners picked in the
@@ -33,11 +36,12 @@ type State struct {
 	Plan, Tier         string
 	Sync, LED          bool
 	ViewMode           int
+	Device             int
 	Volume, Zoom       float64
 
 	// Page is 0: controls; 1: chat, drag and drop, and indicators; 2: layers;
 	// 3: more form controls; 4: feedback, disclosure and toggles; 5: tables;
-	// 6: the workspace; 7: the studio, palettes over a canvas.
+	// 6: the workspace.
 	Page  int
 	Msgs  []mz.ChatMessage
 	Draft string
@@ -65,8 +69,7 @@ type State struct {
 	// Tables is the state of the table page.
 	Tables tablePage
 	// Work is the state of the workspace page.
-	Work   workspacePage
-	Studio studioPage
+	Work workspacePage
 }
 
 // card is a task on the board; col is the column it is in.
@@ -80,7 +83,7 @@ type file struct{ Name, Size string }
 // New returns a showcase state with sample values.
 func New() *State {
 	return &State{
-		Density: 1, Round: 1, Sounds: true, Waves: true,
+		Density: 1, Round: 1, Sounds: true, Waves: true, Glass: true,
 		Range: 30, Email: "ada@", Pass: "secret",
 		Mail: true, Plan: "week", Tier: "pro", Sync: true, Volume: 64, Zoom: 1.25,
 		Msgs: []mz.ChatMessage{
@@ -104,6 +107,16 @@ func New() *State {
 
 var search = mz.Svg(16, 15, "M7 12.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM14.5 14.5l-3.6-3.6")
 
+var plus = mz.Svg(16, 14, "M8 3v10M3 8h10")
+
+// the devices the liquid picker chooses among
+var devices = []mz.LiquidItem{
+	{Icon: mz.Svg(16, 15, "M5.5 4h5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 4 10.5v-5A1.5 1.5 0 0 1 5.5 4zM6 4l.5-2.5h3L10 4M6 12l.5 2.5h3L10 12"), Label: "Watch"},
+	{Icon: mz.Svg(16, 15, "M5.5 1.5h5A1.5 1.5 0 0 1 12 3v10a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 4 13V3a1.5 1.5 0 0 1 1.5-1.5zM7 3.5h2"), Label: "Mobile"},
+	{Icon: mz.Svg(16, 15, "M3.5 2h9A1.5 1.5 0 0 1 14 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-9A1.5 1.5 0 0 1 3.5 2zM7 12h2"), Label: "Tablet"},
+	{Icon: mz.Svg(16, 15, "M2.5 2.5h11A1 1 0 0 1 14.5 3.5v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM6 14.5h4M8 11.5v3"), Label: "Desktop"},
+}
+
 // View builds the showcase.
 // steps and corners are the header's size steps and corners.
 var (
@@ -112,7 +125,7 @@ var (
 )
 
 func (s *State) View(c *ui.Context) {
-	t := mz.Root(c, mz.Options{Mode: s.Mode, Accent: s.Accent, Sounds: s.Sounds, Waves: s.Waves, Size: steps[s.Density], Corners: corners[s.Round]})
+	t := mz.Root(c, mz.Options{Mode: s.Mode, Accent: s.Accent, Sounds: s.Sounds, Waves: s.Waves, Glass: s.Glass, Size: steps[s.Density], Corners: corners[s.Round]})
 	ui.Scroll(c).Fill().Children(func() { s.page(c, t) })
 	mz.Toaster(c)
 }
@@ -128,7 +141,7 @@ func (s *State) page(c *ui.Context, t *mz.Tokens) {
 			// size step, the corners and the theme
 			ui.Column(c).Gap(10).AlignItems(ui.End).Children(func() {
 				ui.Row(c).Gap(mz.GapControl).Children(func() {
-					for i, name := range []string{"Controls", "Chat and drag", "Layers", "Forms", "Feedback", "Table", "Workspace", "Studio"} {
+					for i, name := range []string{"Controls", "Chat and drag", "Layers", "Forms", "Feedback", "Table", "Workspace"} {
 						o := mz.ButtonOptions{Size: mz.Sm}
 						if s.Page == i {
 							o.Color = t.Colors.Accent
@@ -144,6 +157,8 @@ func (s *State) page(c *ui.Context, t *mz.Tokens) {
 					setting(c, t, "Size", &s.Density)
 					setting(c, t, "Radius", &s.Round)
 					ui.Box(c).Size(6, 0)
+					mz.Switch(c.Key("glass"), &s.Glass, mz.SwitchOptions{Label: "Glass"})
+					ui.Box(c).Size(6, 0)
 					mode := "Dark"
 					if t.Dark {
 						mode = "Light"
@@ -157,14 +172,6 @@ func (s *State) page(c *ui.Context, t *mz.Tokens) {
 				})
 			})
 		})
-		if s.Page == 7 {
-			s.Studio.view(c, t)
-			return
-		}
-		// the studio's palettes in windows of their own go with its page
-		if s.Studio.Board.Host != nil {
-			s.Studio.Board.Hide()
-		}
 		if s.Page == 6 {
 			s.Work.view(c, t)
 			return
@@ -202,7 +209,7 @@ func (s *State) page(c *ui.Context, t *mz.Tokens) {
 
 func (s *State) buttons(c *ui.Context, t *mz.Tokens) {
 	cl := t.Colors
-	mz.Card(c, mz.CardOptions{Title: "Button", Subtitle: "One kind of raised pill; color, fill and size.", Pad: true}, func() {
+	mz.Card(c, mz.CardOptions{Title: "Button", Subtitle: "One kind of pill, raised or of glass; color, fill and size.", Pad: true}, func() {
 		ui.Column(c).Gap(14).Children(func() {
 			ui.Row(c).Gap(mz.GapControl).Wrap().AlignItems(ui.Center).Children(func() {
 				if mz.Button(c.Key("default"), "Default", mz.ButtonOptions{}).Clicked() {
@@ -221,6 +228,13 @@ func (s *State) buttons(c *ui.Context, t *mz.Tokens) {
 				for i, col := range []ui.Color{cl.C1, cl.C2, cl.C3, cl.C4, cl.C5, cl.C6, cl.C7, cl.C8} {
 					mz.Button(c.Key(i), "Series", mz.ButtonOptions{Color: col, Size: mz.Sm})
 				}
+			})
+			// a split button, raised and of liquid glass: clear, tinted and solid
+			ui.Row(c).Gap(mz.GapControl).Wrap().AlignItems(ui.Center).Children(func() {
+				mz.SplitButton(c.Key("split"), "New page", mz.SplitButtonOptions{Icon: plus, Color: cl.Accent, MenuLabel: "New page from a template"})
+				mz.SplitButton(c.Key("glassClear"), "Duplicate", mz.SplitButtonOptions{Glass: true, MenuLabel: "Duplicate options"})
+				mz.SplitButton(c.Key("glassTint"), "Publish", mz.SplitButtonOptions{Color: cl.Accent, Glass: true, MenuLabel: "Publish options"})
+				mz.SplitButton(c.Key("glassSolid"), "Export", mz.SplitButtonOptions{Color: cl.Accent, Variant: mz.Solid, Glass: true, MenuLabel: "Export options"})
 			})
 			ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
 				mz.Text(c, "Default button presses: "+itoa(s.Count), mz.TCaption).TextColor(cl.Muted)

@@ -85,9 +85,13 @@ func ToggleGroup(c *ui.Context, label string, build func()) ui.Element {
 	t := From(c)
 	cl := t.Colors
 	bar := ui.Row(c).Role(ui.RoleToolbar).Label(label).FocusGroup(ui.Horizontal).AlignItems(ui.Center).
-		Gap(2).Padding(3).Radius(t.R(RadiusControl)).Shrink(0).
-		LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
-	t.Shadows.ControlShadow.Apply(bar)
+		Gap(2).Padding(3).Radius(t.R(RadiusControl)).Shrink(0)
+	if t.glass {
+		t.glassy(bar, glassColors(t, ui.Color{}, false), raisedState{radius: t.R(RadiusControl)})
+	} else {
+		bar.LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
+		t.Shadows.ControlShadow.Apply(bar)
+	}
 	// the toggles inside, 3px in, take the bar's corners' centers
 	prev := groupInner
 	groupInner = Concentric(t.R(RadiusControl), 3)

@@ -285,13 +285,10 @@ func Composer(c *ui.Context, value *string, o ComposerOptions) bool {
 		send := ui.ButtonBase(c.Key("send")).Label("Send").Center().Size(d, d).Radius(d / 2).Cursor(ui.CursorPointer).
 			Disabled(empty || o.Disabled)
 		off := empty || o.Disabled
-		top := capLightness(cl.Accent, 0.52)
-		bottom := capLightness(lighten(cl.Accent, -0.06), 0.46)
-		g := InOklch(ui.LinearGradient{Angle: 180, From: top, To: bottom})
-		sh := t.Shadows.Sheen.With(ShadowLayer{Y: 1, Blur: 2, Color: Mix(cl.Accent, ui.Color{}, 0.55)})
-		t.raised(send, g, Mix(bottom, oklch(0, 0, 0, 1), 0.2), sh,
+		// a solid accent button's face
+		text, _ := t.buttonFace(send, cl.Accent, Solid, false,
 			raisedState{hovered: send.Hovered() && !off, pressed: send.Pressed() && !off, focus: send.FocusVisible(), disabled: off})
-		send.TextColor(cl.OnAccent).Children(func() { ui.Icon(c, iconSend) })
+		send.TextColor(text).Children(func() { ui.Icon(c, iconSend) })
 		if send.Clicked() && !off {
 			sent = true
 		}
@@ -454,7 +451,7 @@ func Chat(c *ui.Context, msgs []ChatMessage, o ChatOptions) ui.Element {
 					Radius(RadiusPill).Cursor(ui.CursorPointer).Opacity(min(shown, 1)).
 					Translate(0, 10*(1-shown)).Scale(0.9+0.1*shown, 0.9+0.1*shown)
 				t.raised(b, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, t.Shadows.ShadowPop,
-					raisedState{hovered: b.Hovered(), pressed: b.Pressed(), focus: b.FocusVisible()})
+					raisedState{hovered: b.Hovered(), pressed: b.Pressed(), focus: b.FocusVisible(), lifted: true})
 				if b.Clicked() {
 					sc.ScrollTo(0, 1<<30, ui.Animation{Spring: ui.SpringOptions{Duration: 520 * time.Millisecond}})
 					st.unseen = 0

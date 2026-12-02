@@ -306,7 +306,8 @@ func (t *Tokens) tile(e ui.Element, hovered, lifted bool) {
 	if lifted {
 		sh = t.Shadows.ShadowPop
 	}
-	t.raised(e, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, sh, raisedState{hovered: hovered})
+	t.raised(e, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, sh,
+		raisedState{hovered: hovered, radius: t.R(RadiusControl), lifted: lifted})
 }
 
 // SortableOptions are the options of Sortable.

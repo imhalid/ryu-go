@@ -84,16 +84,21 @@ func Pagination(c *ui.Context, page *int, total int, o PaginationOptions) ui.Ele
 			if ab.W > 0 && tb.W > 0 {
 				placed := ui.Local(track, "placed", func() bool { return false })
 				x, w := ab.X-tb.X, ab.W
-				if !*placed {
+				jump := !*placed
+				if jump {
 					x, w = track.Jump("pill-x", x), track.Jump("pill-w", w)
 					*placed = true
 				} else {
 					x, w = track.AnimateTo("pill-x", x, springPill), track.AnimateTo("pill-w", w, springPill)
 				}
 				y, h := ab.Y-tb.Y, ab.H
-				track.Draw(func(p *ui.Painter, r ui.Rect) {
-					t.paintRaised(p, ui.Rect{X: r.X + x, Y: r.Y + y, W: w, H: h}, t.Pill(h), t.Shadows.ShadowRaised)
-				})
+				if t.glass {
+					t.glassPill(track, ui.Rect{X: x, Y: y, W: w, H: h}, t.Pill(h), jump)
+				} else {
+					track.Draw(func(p *ui.Painter, r ui.Rect) {
+						t.paintRaised(p, ui.Rect{X: r.X + x, Y: r.Y + y, W: w, H: h}, t.Pill(h), t.Shadows.ShadowRaised)
+					})
+				}
 			}
 		}
 		step("next", l.Next, iconNext, *page+1, *page == pages-1)

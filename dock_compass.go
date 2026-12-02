@@ -268,7 +268,7 @@ func (d *dockView) plate(at ui.Point, on [5]bool, show float32, z dockZone) {
 func (d *dockView) target(key *ui.Context, r ui.Rect, side zoneSide, edge, on, hot bool, shown float32, cl Colors) {
 	t := d.t
 	e := ui.Box(key).Absolute().Left(r.X).Top(r.Y).Width(r.W).Height(r.H).PassThrough().Radius(min(t.R(6), 8))
-	t.raised(e, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, t.Shadows.ControlShadow, raisedState{hovered: hot})
+	t.raised(e, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, t.Shadows.ControlShadow, raisedState{hovered: hot, radius: min(t.R(6), 8)})
 	grow := e.AnimateTo("hot", b2f(hot), springSqueeze)
 	s := 1 + 0.08*grow
 	e.Scale(s, s)

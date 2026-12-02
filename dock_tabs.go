@@ -175,7 +175,8 @@ func (d *dockView) strip(n *Node, focused bool) {
 	}
 	placed := ui.Local(s, "placed", func() bool { return false })
 	var px, pw float32
-	if !*placed {
+	jump := !*placed
+	if jump {
 		px, pw = s.Jump("pill-x", pill.X), s.Jump("pill-w", pill.W)
 		*placed = true
 	} else {
@@ -183,6 +184,10 @@ func (d *dockView) strip(n *Node, focused bool) {
 	}
 	sq := s.AnimateTo("squeeze", b2f(held), springSqueeze)
 	r := ui.Rect{X: px + 2*sq, Y: pill.Y + sq, W: pw - 4*sq, H: pill.H - 2*sq}
+	if t.glass {
+		t.glassPill(s, r, min(r.H/2, t.Pill(r.H)), jump)
+		return
+	}
 	s.Draw(func(p *ui.Painter, b ui.Rect) {
 		t.paintRaised(p, ui.Rect{X: b.X + r.X, Y: b.Y + r.Y, W: r.W, H: r.H}, min(r.H/2, t.Pill(r.H)), t.Shadows.ShadowRaised)
 	})

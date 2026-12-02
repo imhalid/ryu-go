@@ -49,9 +49,12 @@ func Select[T comparable](c *ui.Context, value *T, options []Option[T], o Select
 		tr.Label(o.Label)
 	}
 	open := sel.Open()
-	s := raisedState{hovered: tr.Hovered() && !open, pressed: false, focus: tr.FocusVisible(), disabled: o.Disabled}
+	s := raisedState{hovered: tr.Hovered() && !open, pressed: false, focus: tr.FocusVisible(), disabled: o.Disabled, radius: m.FieldR}
+	s.ring = fieldRing(cl, o.Invalid, open)
 	t.raised(tr, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, t.Shadows.ControlShadow, s)
 	switch {
+	case t.glass:
+		// the ring round the glass stands for the border (s.ring)
 	case o.Invalid:
 		tr.BorderColor(cl.Up)
 	case open:
@@ -162,4 +165,16 @@ func listFade(c *ui.Context, t *Tokens, bottom bool, past float32) {
 // under tint, in corners of radius.
 func (t *Tokens) frost(e ui.Element, tint ui.Color, radius, blur float32) {
 	e.Radius(radius).Material(glass.Blur{Radius: blur}).Draw(func(p *ui.Painter, r ui.Rect) { p.Fill(r, tint, radius) })
+}
+
+// fieldRing is the ring round a trigger of glass in place of its border's
+// color: the Up color when invalid, the accent's while open, none else.
+func fieldRing(cl Colors, invalid, open bool) ui.Color {
+	switch {
+	case invalid:
+		return cl.Up.Alpha(0.7)
+	case open:
+		return cl.ColorAccent500.Alpha(0.55)
+	}
+	return ui.Color{}
 }

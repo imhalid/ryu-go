@@ -245,9 +245,13 @@ func NumberInput(c *ui.Context, value *float64, o NumberInputOptions) ui.Element
 		})
 		// the stepper: one raised button cut in two, + above −
 		// 4px inside the field, concentric with it
-		st := ui.Column(c).Width(m.NumStepW).Shrink(0).Radius(Concentric(m.NumR, 4)).Clip().
-			LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
-		t.Shadows.ShadowStepper.Apply(st)
+		st := ui.Column(c).Width(m.NumStepW).Shrink(0).Radius(Concentric(m.NumR, 4)).Clip()
+		if t.glass {
+			t.glassy(st, glassColors(t, ui.Color{}, false), raisedState{radius: Concentric(m.NumR, 4)})
+		} else {
+			st.LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
+			t.Shadows.ShadowStepper.Apply(st)
+		}
 		st.Children(func() {
 			for i, b := range []struct {
 				icon  *ui.SVG
@@ -541,9 +545,12 @@ func DatePicker(c *ui.Context, date *time.Time, o DatePickerOptions) ui.Element 
 		}
 	}
 	tr.Expanded(*open)
-	s := raisedState{hovered: tr.Hovered() && !*open, focus: tr.FocusVisible(), disabled: o.Disabled}
+	s := raisedState{hovered: tr.Hovered() && !*open, focus: tr.FocusVisible(), disabled: o.Disabled, radius: m.FieldR}
+	s.ring = fieldRing(cl, o.Invalid, *open)
 	t.raised(tr, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, t.Shadows.ControlShadow, s)
 	switch {
+	case t.glass:
+		// the ring round the glass stands for the border (s.ring)
 	case o.Invalid:
 		tr.BorderColor(cl.Up)
 	case *open:

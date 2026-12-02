@@ -1,6 +1,7 @@
 package ryugo
 
 import (
+	"image"
 	"image/png"
 	"os"
 	"testing"
@@ -69,5 +70,57 @@ func TestSplitButton(t *testing.T) {
 	tt.Advance(100 * time.Millisecond)
 	if acts != 1 || menus != 2 {
 		t.Fatalf("disabled, clicked: the action %d, the arrow %d", acts, menus)
+	}
+}
+
+// Of liquid glass, a split button works as the raised one does, by the keys and by clicks; the drop the pointer is on
+// swells, and settles back exactly as it was when the pointer leaves.
+func TestSplitButtonGlass(t *testing.T) {
+	var acts, menus int
+	tt := ui.NewTester(func(c *ui.Context) {
+		Root(c, Options{})
+		ui.Column(c).Padding(20).Children(func() {
+			sb := SplitButton(c.Key("new"), "New page", SplitButtonOptions{Color: From(c).Colors.Accent, Glass: true, MenuLabel: "From a template"})
+			if sb.Button.Clicked() {
+				acts++
+			}
+			if sb.Arrow.Clicked() {
+				menus++
+			}
+		})
+	}, 320, 100)
+	tt.Advance(100 * time.Millisecond)
+	tt.Key(0, ui.KeyTab)
+	tt.Key(0, ui.KeyRight)
+	if !tt.Focused("From a template") {
+		t.Fatal("Right did not move to the arrow")
+	}
+	tt.Key(0, ui.KeyEnter)
+	if err := tt.Click("New page"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if acts != 1 || menus != 1 {
+		t.Fatalf("the action %d, the arrow %d", acts, menus)
+	}
+	act, _ := tt.Find("New page")
+	arrow, _ := tt.Find("From a template")
+	if arrow.X < act.X+act.W-1 || arrow.H != act.H {
+		t.Fatalf("the arrow is not beside the action: %v, %v", act, arrow)
+	}
+	tt.Move(5, 5)
+	tt.Advance(time.Second)
+	rest := image.NewRGBA(tt.Image().Bounds())
+	copy(rest.Pix, tt.Image().Pix)
+	box := image.Rect(int(arrow.X)-4, int(arrow.Y)-4, int(arrow.X+arrow.W)+4, int(arrow.Y+arrow.H)+4)
+	tt.Move(arrow.X+arrow.W/2, arrow.Y+arrow.H/2)
+	tt.Advance(400 * time.Millisecond)
+	if changed(rest, tt.Image(), box) == 0 {
+		t.Error("the arrow's drop did not swell under the pointer")
+	}
+	tt.Move(5, 5)
+	tt.Advance(time.Second)
+	if n := changed(rest, tt.Image(), box); n != 0 {
+		t.Errorf("%d pixels still differ after the pointer left", n)
 	}
 }

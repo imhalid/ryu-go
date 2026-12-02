@@ -56,11 +56,13 @@ inherited, and the nearest scope wins.
 - **Mode:** `Light`, `Dark`, or the system's appearance.
 - **Size:** `Sm`, `Md`, `Lg`. A button and a field of the same step are the same height.
 - **Corners:** `CornersSm`, `CornersMd`, `CornersLg`: the radii of cards, fields, menus and tables at half, at, or one and a half times Ryugo's. Pills and circles keep their shape, and a surface nested inside another keeps its corners concentric with it (`Concentric`: the outer radius less the padding).
+- **Glass:** `Options{Glass: true}` makes the raised material liquid glass: buttons, triggers, the pills of Segmented and Pagination, knobs, tooltips, toolbars and lifted cards. One button alone takes it with `ButtonOptions{Glass: true}`.
 - **Accent:** a brand color. The accent ramp, selection fills and rings take its hue and chroma at Ryugo's lightness steps, so contrast holds in both themes.
 
 ```go
 ryugo.Root(c, ryugo.Options{Accent: ui.Oklch(0.56, 0.2, 295), Corners: ryugo.CornersLg})
 ryugo.Scope(c, ryugo.Options{Size: ryugo.Sm}).Children(func() { ... })
+ryugo.Root(c, ryugo.Options{Glass: true}) // liquid glass in place of the raised material
 ```
 
 The tokens are Go values in [tokens.go](tokens.go), written in OKLCH.
@@ -72,7 +74,7 @@ The tokens are Go values in [tokens.go](tokens.go), written in OKLCH.
 | Group | Components |
 | --- | --- |
 | Controls | `Button`, `CopyButton`, `SplitButton`, `Input`, `Select`, `Field`, `Card` |
-| Selection | `Checkbox`, `Radio`, `Choice`, `Switch`, `Segmented`, `Slider` |
+| Selection | `Checkbox`, `Radio`, `Choice`, `Switch`, `Segmented`, `LiquidPicker`, `Slider` |
 | Forms | `Textarea`, `NumberInput`, `Combobox`, `DatePicker`, `TagInput` |
 | Navigation | `Tabs`, `TabPanel`, `Link` |
 | Disclosure | `Collapsible`, `Accordion` |
@@ -84,7 +86,6 @@ The tokens are Go values in [tokens.go](tokens.go), written in OKLCH.
 | Feedback | `Progress`, `Meter`, `Spinner`, `Skeleton`, `SkeletonText` |
 | Data | `Table`, `Pagination` |
 | Workspace (experimental) | `Dock` (with `ryu-go/dockwin` for its windows) |
-| Palettes (experimental) | `Palettes`, `Board`, `PaletteSet.Palette` (with `ryu-go/palettewin` for windows of their own) |
 
 ![Chat and drag and drop, dark theme](docs/chat-drag-dark.png)
 
@@ -94,9 +95,12 @@ The tokens are Go values in [tokens.go](tokens.go), written in OKLCH.
 
 Layers move on quick springs: they spring in, and leave faster than they came.
 
-- **Buttons:** with `Options{Waves: true}` a press sends a wave through the button from where it landed: the surface, its outline and its label swing out and back as a sine that dies away, a shader distorting what the button draws, a very faint white light on its crests (a press by keyboard sends it from the middle). The same wave, tuned to each, runs through a Dialog or a Sheet as it settles, a dropped card as it lands, a DropZone where files fell, a new Chat bubble from its tail corner, a Switch's track as it turns and Segmented's track as the pill goes. A Dialog closed by its Danger button burns away instead of fading: a ragged front of fire in the accent's blue runs out from the press, charring the card to a clean edge of pale ash, with flames, a glow on the page, and sparks and flakes rising (Cancel, Escape and the scrim still fade). With Reduce Motion no wave or burn plays. With `Options{Sounds: true}` the press is heard too: a short muted tap from the side pressed, lower and fuller for a solid button and low and short for a dangerous one. Waves and sounds are off by default.
+- **Buttons:** with `Options{Waves: true}` a press sends a wave through the button from where it landed: the surface, its outline and its label swing out and back as a sine that dies away, a shader distorting what the button draws, a very faint white light on its crests (a press by keyboard sends it from the middle). The same wave, tuned to each, runs through a dropped card as it lands, a DropZone where files fell, a new Chat bubble from its tail corner, a Switch's track as it turns and Segmented's track as the pill goes. A Dialog closed by its Danger button burns away instead of fading: a ragged front of fire in the accent's blue runs out from the press, charring the card to a clean edge of pale ash, with flames, a glow on the page, and sparks and flakes rising (Cancel, Escape and the scrim still fade). With Reduce Motion no wave or burn plays. With `Options{Sounds: true}` the press is heard too: a short muted tap from the side pressed, lower and fuller for a solid button and low and short for a dangerous one. Waves and sounds are off by default.
+- **LiquidPicker:** only the chosen item shows its icon and label, in a capsule of glass; the others are dots. The glass is a liquid drawn by a shader: a dot the pointer comes onto leans in and a neck of glass reaches out to meet it, and a new choice makes the glass flow there, stretched thin between where it was and where it goes, melting over the dots it passes. The label leaving blurs away, the new one sharpens as it comes; near the edge what is under the glass bends, and a rim of light from the top left runs round it. Resting on a dot, a tooltip names it.
+- **Liquid glass** (`Options{Glass: true}`): every raised control becomes a drop of glass that swells under the pointer, gives when held and springs back, with what is under its edge bent and a rim of light from the top left. Segmented's and Pagination's pills flow from choice to choice, stretched thin between where they were and where they go; a Switch's or Slider's knob turns clear while held, the track showing through it; a chosen Choice fades in as a sheet of glass; an open or invalid field's ring goes round its glass.
+- **SplitButton** of liquid glass (`SplitButtonOptions{Glass: true}`, or a glass scope; clear, tinted or solid): the action and the arrow are two drops melted into one, a waist between them instead of a line. The one under the pointer swells and fills the waist out; held, it shrinks away from the other as the neck between them thins, and springs back.
 - **Dialogs** drag by their header: they lean into the motion, glide on when thrown and spring back inside the window.
-- **Dialogs and sheets** come in over a soft scrim that fades in with them: a dialog rises from 94%, a sheet slides in from the edge, tilted a little. Closing, they fade or slide out, and let the pointer through to the page at once.
+- **Dialogs and sheets** come in over a soft scrim that fades in with them: a dialog rises from 94%, a sheet slides in from the edge, tilted a little. As it settles, the panel is set down: pressed about 1% flat and springing back (a sheet gives against the window's edge), while a thin light in the accent runs once along its top edge (down a sheet's leading edge). The content never bends. With Reduce Motion they just show. Closing, they fade or slide out, and let the pointer through to the page at once.
 - **Scroll edges:** content scrolling inside a dialog or sheet fades into its header and footer.
 - **Drag and drop:** a card picked up lifts and follows the pointer, leaning into the motion; the cards where it would go slide apart, and it flies into its place when let go. A column taking it glows, a cloud's shadow of the accent drifting across it, and a light runs up both its sides as it lands. Sortable rows also move with Alt+Up and Alt+Down.
 - **Table:** rows built only as far as they show, sorted by a click on a header (Shift-click adds a key), chosen with checkboxes (Shift-click for a range) under a selection bar that springs in over the toolbar. A column picked up by its header lifts and the others slide aside for it; its end edge resizes it. Rows slide to their new places as the sort changes, new ones fade in, removed ones fade where they were, and a page turns sideways. Search, a view menu for columns and density, opening rows for details, a pinned first column, pages, and loading, empty and error states come with it. A click on a row, or Enter, opens it (`Open`), `Row` hands every row to the app for a context menu, and `Labels` (with `PaginationLabels`) puts the words in the app's language. A table wider than its room fades at the edge with more beyond it. A column's `Foot` (a sum, a count) shows in a footer row that stays under the rows. With `Group`, rows show under a heading per group, in the order the groups come in the rows, sorted within them; a click on a heading folds it. With `Reorder`, a row is dragged by its grip (or moved with Alt+Up and Alt+Down) and the others slide apart for it; the app moves its own slice, and no grip shows while a header sorts.
@@ -157,30 +161,6 @@ ryugo.Dock(c.Key("dock"), layout, ryugo.DockOptions{
 ```
 
 ![A tab docking onto the right half of an area](docs/dock-light.png)
-
-## Palettes (experimental)
-
-Tool panels floating over a canvas, as Pixelmator Classic's: a dark glass
-HUD in both themes, a thin title bar with a round close button. A palette
-moves by its title bar, lifting as it goes, and settles onto the board's
-edges and onto the palettes near it, as a magnet would; a light runs along
-the edge it settles onto. A press brings it to the front, a double click on
-its title folds it up, and closed, it shrinks away. Where the palettes are
-is plain data (`Board`), to save. Given a host (`palettewin.New`, on
-MyGo's windows), they float in windows of their own over the app's, as
-Pixelmator Classic's, settling onto the screen's edges, the app's window
-and each other; where the system doesn't let windows go where asked
-(Wayland), they float over their board in the app's window. Experimental,
-as the Dock.
-
-```go
-ryugo.Palettes(c.Key("studio"), &app.board, func(p *ryugo.PaletteSet) {
-	app.canvas(c)
-	p.Palette("layers", ryugo.PaletteOptions{Title: "Layers", At: ui.Point{X: -12, Y: 12}}, app.layers)
-}).Fill()
-```
-
-![Palettes over a canvas](docs/palettes-dark.png)
 
 ## Development
 

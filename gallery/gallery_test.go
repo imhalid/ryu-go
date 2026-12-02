@@ -4,6 +4,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -285,6 +286,45 @@ func TestChoices(t *testing.T) {
 	drag(tt, r.X+r.W/2, r.Y+r.H/2, r.X+r.W+40, r.Y+r.H/2)
 	if s.Volume != 100 {
 		t.Fatalf("volume %v, want 100", s.Volume)
+	}
+}
+
+// The liquid picker: a dot clicked takes the choice and opens to its
+// label, the one left closes to a dot, and the arrows move the choice on.
+func TestLiquidPicker(t *testing.T) {
+	s := New()
+	tt := ui.NewTester(s.View, 1180, 1500)
+	tt.Advance(300 * time.Millisecond)
+	dot, ok := tt.Find("Tablet")
+	if !ok {
+		t.Fatal("no Tablet dot")
+	}
+	watch, _ := tt.Find("Watch")
+	if dot.W >= watch.W {
+		t.Fatalf("Tablet's dot is %v wide, the chosen Watch %v: want the dot narrower", dot.W, watch.W)
+	}
+	// resting on a dot names it: its own label is hidden in the dot
+	count := func() int { return strings.Count(strings.Join(tt.Texts(), "\n"), "Tablet") }
+	before := count()
+	tt.Move(dot.X+dot.W/2, dot.Y+dot.H/2)
+	tt.Advance(2 * time.Second)
+	if count() <= before {
+		t.Fatalf("no tooltip on the Tablet dot: %v", tt.Texts())
+	}
+	tt.ClickAt(dot.X+dot.W/2, dot.Y+dot.H/2)
+	tt.Advance(800 * time.Millisecond)
+	if s.Device != 2 {
+		t.Fatalf("device %d after clicking Tablet, want 2", s.Device)
+	}
+	open, _ := tt.Find("Tablet")
+	closed, _ := tt.Find("Watch")
+	if open.W <= dot.W || closed.W != dot.W {
+		t.Fatalf("Tablet %v and Watch %v wide after the click: want Tablet open and Watch a dot of %v", open.W, closed.W, dot.W)
+	}
+	tt.Key(0, ui.KeyRight)
+	tt.Advance(800 * time.Millisecond)
+	if s.Device != 3 {
+		t.Fatalf("device %d after the right arrow, want 3", s.Device)
 	}
 }
 
@@ -720,5 +760,22 @@ func TestPressWavesSwitch(t *testing.T) {
 	tt.Advance(100 * time.Millisecond)
 	if s.Waves {
 		t.Fatal("the switch didn't turn the waves off")
+	}
+}
+
+// The header's Glass switch turns the liquid glass off and on for every page.
+func TestGlassSwitch(t *testing.T) {
+	s := New()
+	tt := ui.NewTester(s.View, 1180, 1000)
+	tt.Advance(100 * time.Millisecond)
+	if !s.Glass {
+		t.Fatal("the gallery starts with glass off")
+	}
+	if err := tt.Click("Glass"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if s.Glass {
+		t.Fatal("the switch didn't turn the glass off")
 	}
 }
