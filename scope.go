@@ -70,6 +70,26 @@ type Options struct {
 	//
 	//	ryugo.Root(c, ryugo.Options{Waves: app.prefs.waves})
 	Waves bool
+	// Glass makes the raised material liquid glass (glass.go): buttons,
+	// triggers, the pills of Segmented and Pagination, knobs, tooltips,
+	// toolbars and lifted cards become drops of glass that swell under the
+	// pointer, give when held, and bend what is under their edge; a pill
+	// that moves flows, stretched thin between where it was and where it
+	// goes, and a knob held turns clear. Off by default; a Scope inside a
+	// scope with glass keeps it.
+	//
+	//	ryugo.Root(c, ryugo.Options{Glass: true})
+	Glass bool
+	// Gel makes the raised material gel (gel.go): buttons and the triggers
+	// of Select and DatePicker, and whatever else is raised (tooltips,
+	// tiles, CopyButton), become soft drops of colored gel, glossy at the
+	// top, lit from inside along their lower edges, glowing their own color
+	// under them; a button's corners are about a quarter of its height and
+	// its label large in it. It takes the place of Glass where both are
+	// set. Off by default; a Scope inside a scope with gel keeps it.
+	//
+	//	ryugo.Root(c, ryugo.Options{Gel: true})
+	Gel bool
 }
 
 // Tokens are the resolved values of a scope: colors, shadows and the size
@@ -88,6 +108,10 @@ type Tokens struct {
 	sounds bool
 	// waves is Options.Waves: presses and landings send a wave.
 	waves bool
+	// glass is Options.Glass: the raised material is liquid glass.
+	glass bool
+	// gel is Options.Gel: the raised material is gel.
+	gel bool
 
 	Colors  Colors
 	Shadows Shadows
@@ -118,6 +142,8 @@ type scopeKey struct {
 	scale   float32
 	sounds  bool
 	waves   bool
+	glass   bool
+	gel     bool
 }
 
 // cache holds the scopes made so far; registry finds the scope from the
@@ -132,7 +158,7 @@ func tokensFor(dark bool, size Size, corners Corners, accent ui.Color) *Tokens {
 }
 
 func tokensScaled(dark bool, size Size, corners Corners, accent ui.Color, scale float32) *Tokens {
-	return tokensOf(scopeKey{dark, size, corners, accent, scale, false, false})
+	return tokensOf(scopeKey{dark, size, corners, accent, scale, false, false, false, false})
 }
 
 func tokensOf(key scopeKey) *Tokens {
@@ -156,6 +182,8 @@ func tokensOf(key scopeKey) *Tokens {
 		scale:   scale,
 		sounds:  key.sounds,
 		waves:   key.waves,
+		glass:   key.glass,
+		gel:     key.gel,
 	}
 	if scale > 0 {
 		t.corner = scale
@@ -243,7 +271,7 @@ func Root(c *ui.Context, o Options) *Tokens {
 	case Dark:
 		dark = true
 	}
-	t := tokensOf(scopeKey{dark, or(o.Size, Md), or(o.Corners, CornersMd), o.Accent, o.CornerScale, o.Sounds, o.Waves})
+	t := tokensOf(scopeKey{dark, or(o.Size, Md), or(o.Corners, CornersMd), o.Accent, o.CornerScale, o.Sounds, o.Waves, o.Glass, o.Gel})
 	c.SetTheme(t.theme)
 	return t
 }
@@ -269,7 +297,7 @@ func scoped(c *ui.Context, o Options) *Tokens {
 	case Dark:
 		dark = true
 	}
-	return tokensOf(scopeKey{dark, or(o.Size, p.Size), or(o.Corners, p.Corners), or(o.Accent, p.accent), or(o.CornerScale, p.scale), o.Sounds || p.sounds, o.Waves || p.waves})
+	return tokensOf(scopeKey{dark, or(o.Size, p.Size), or(o.Corners, p.Corners), or(o.Accent, p.accent), or(o.CornerScale, p.scale), o.Sounds || p.sounds, o.Waves || p.waves, o.Glass || p.glass, o.Gel || p.gel})
 }
 
 // Concentric is the radius of a surface inset pad DIPs inside one whose

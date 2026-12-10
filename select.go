@@ -45,13 +45,23 @@ func Select[T comparable](c *ui.Context, value *T, options []Option[T], o Select
 	tr := sel.Trigger
 	tr.FillWidth().Height(m.FieldH).Padding(0, m.FieldPe, 0, m.FieldPs).Radius(m.FieldR).
 		Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Cursor(ui.CursorPointer).Disabled(o.Disabled)
+	text, fs, weight := cl.Text, m.FieldFs, 500
+	if t.gel {
+		text, fs, weight = t.gelTrigger(tr)
+	}
 	if o.Label != "" {
 		tr.Label(o.Label)
 	}
 	open := sel.Open()
-	s := raisedState{hovered: tr.Hovered() && !open, pressed: false, focus: tr.FocusVisible(), disabled: o.Disabled}
+	s := raisedState{hovered: tr.Hovered() && !open, pressed: false, focus: tr.FocusVisible(), disabled: o.Disabled, radius: m.FieldR}
+	if t.gel {
+		s.radius, s.pressed = t.gelRadius(m.FieldH), tr.Pressed() && !o.Disabled
+	}
+	s.ring = fieldRing(cl, o.Invalid, open)
 	t.raised(tr, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, t.Shadows.ControlShadow, s)
 	switch {
+	case t.glass || t.gel:
+		// the ring round the glass or the gel stands for the border (s.ring)
 	case o.Invalid:
 		tr.BorderColor(cl.Up)
 	case open:
@@ -59,7 +69,7 @@ func Select[T comparable](c *ui.Context, value *T, options []Option[T], o Select
 		tr.BorderColor(cl.ColorAccent500)
 		t.Shadows.Ring.Apply(tr)
 	}
-	if tr.Pressed() && !o.Disabled {
+	if tr.Pressed() && !o.Disabled && !t.gel {
 		// a pressed field does not move down; it shrinks slightly
 		tr.Scale(0.99, 0.99)
 	}
@@ -70,7 +80,7 @@ func Select[T comparable](c *ui.Context, value *T, options []Option[T], o Select
 			current = i
 		}
 	}
-	tr.FontSize(m.FieldFs).FontWeight(500).TextColor(cl.Text).Children(func() {
+	tr.FontSize(fs).FontWeight(weight).TextColor(text).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(6).MinWidth(0).Shrink(1).Children(func() {
 			if current < 0 {
 				ui.Text(c, o.Placeholder).TextColor(cl.Muted).FontWeight(400).SingleLine().Ellipsis("…")
@@ -80,12 +90,18 @@ func Select[T comparable](c *ui.Context, value *T, options []Option[T], o Select
 			if op.Dot != (ui.Color{}) {
 				dot(c, op.Dot)
 			}
-			ui.Text(c, op.Label).SingleLine().Ellipsis("…").Shrink(1)
+			l := ui.Text(c, op.Label).SingleLine().Ellipsis("…").Shrink(1)
+			if t.gel {
+				gelSpot(tr, 0, l)
+			}
 			if op.Description != "" {
 				ui.Text(c, op.Description).TextColor(cl.Muted).FontSize(FsSm).FontWeight(400).SingleLine()
 			}
 		})
-		ui.Icon(c, iconChevrons).TextColor(cl.Muted)
+		ch := chevrons(c, t)
+		if t.gel {
+			gelSpot(tr, 1, ch)
+		}
 	})
 
 	sel.Popup(func(panel ui.Element) {
@@ -99,6 +115,25 @@ func Select[T comparable](c *ui.Context, value *T, options []Option[T], o Select
 		})
 	})
 	return tr
+}
+
+// chevrons is the trigger's up and down arrows: muted, or in gel as dark
+// as the label and as large as gel's label wants.
+func chevrons(c *ui.Context, t *Tokens) ui.Element {
+	if t.gel {
+		h := 0.83 * t.Metrics.FieldH
+		return ui.Icon(c, iconGelChevrons).Size(h, h).TextColor(gelColors(t, ui.Color{}, false, false).text)
+	}
+	return ui.Icon(c, iconChevrons).TextColor(t.Colors.Muted)
+}
+
+// gelTrigger sets up a field's trigger of gel (Select's, DatePicker's): its
+// corners and room as a gel button's, and gives its label's color, size and
+// weight.
+func (t *Tokens) gelTrigger(tr ui.Element) (text ui.Color, size float32, weight int) {
+	h := t.Metrics.FieldH
+	tr.Radius(t.gelRadius(h)).Padding(0, 0.47*h, 0, 0.55*h)
+	return gelColors(t, ui.Color{}, false, false).text, gelFontSize(h), 400
 }
 
 // dot is the 8px series-color dot (the same as in Chips).
@@ -162,4 +197,16 @@ func listFade(c *ui.Context, t *Tokens, bottom bool, past float32) {
 // under tint, in corners of radius.
 func (t *Tokens) frost(e ui.Element, tint ui.Color, radius, blur float32) {
 	e.Radius(radius).Material(glass.Blur{Radius: blur}).Draw(func(p *ui.Painter, r ui.Rect) { p.Fill(r, tint, radius) })
+}
+
+// fieldRing is the ring round a trigger of glass in place of its border's
+// color: the Up color when invalid, the accent's while open, none else.
+func fieldRing(cl Colors, invalid, open bool) ui.Color {
+	switch {
+	case invalid:
+		return cl.Up.Alpha(0.7)
+	case open:
+		return cl.ColorAccent500.Alpha(0.55)
+	}
+	return ui.Color{}
 }

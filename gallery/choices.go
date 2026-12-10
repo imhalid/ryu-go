@@ -39,6 +39,7 @@ func (s *State) choices(c *ui.Context, t *mz.Tokens) {
 				})
 			}).Label("Plan")
 			mz.Segmented(c.Key("view"), &s.ViewMode, []string{"List", "Grid", "Calendar", "Board"}, mz.SegmentedOptions{Label: "View"})
+			mz.LiquidPicker(c.Key("device"), &s.Device, devices, mz.LiquidPickerOptions{Label: "Device"})
 			mz.Slider(c.Key("vol"), &s.Volume, 0, 100, mz.SliderOptions{Label: "Volume", Step: 1,
 				Format: func(v float64) string { return fmt.Sprintf("%.0f%%", v) }})
 			mz.Slider(c.Key("zoom"), &s.Zoom, 0.5, 2, mz.SliderOptions{Label: "Zoom", Step: 0.05,

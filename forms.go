@@ -245,9 +245,13 @@ func NumberInput(c *ui.Context, value *float64, o NumberInputOptions) ui.Element
 		})
 		// the stepper: one raised button cut in two, + above −
 		// 4px inside the field, concentric with it
-		st := ui.Column(c).Width(m.NumStepW).Shrink(0).Radius(Concentric(m.NumR, 4)).Clip().
-			LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
-		t.Shadows.ShadowStepper.Apply(st)
+		st := ui.Column(c).Width(m.NumStepW).Shrink(0).Radius(Concentric(m.NumR, 4)).Clip()
+		if t.glass {
+			t.glassy(st, glassColors(t, ui.Color{}, false), raisedState{radius: Concentric(m.NumR, 4)})
+		} else {
+			st.LinearGradient(t.controlGradient(cl.ControlTop, cl.ControlBottom)).Border(0.5, cl.ControlBorder)
+			t.Shadows.ShadowStepper.Apply(st)
+		}
 		st.Children(func() {
 			for i, b := range []struct {
 				icon  *ui.SVG
@@ -541,16 +545,24 @@ func DatePicker(c *ui.Context, date *time.Time, o DatePickerOptions) ui.Element 
 		}
 	}
 	tr.Expanded(*open)
-	s := raisedState{hovered: tr.Hovered() && !*open, focus: tr.FocusVisible(), disabled: o.Disabled}
+	s := raisedState{hovered: tr.Hovered() && !*open, focus: tr.FocusVisible(), disabled: o.Disabled, radius: m.FieldR}
+	fg, fs, weight := cl.Text, m.FieldFs, 500
+	if t.gel {
+		fg, fs, weight = t.gelTrigger(tr)
+		s.radius, s.pressed = t.gelRadius(m.FieldH), tr.Pressed() && !o.Disabled
+	}
+	s.ring = fieldRing(cl, o.Invalid, *open)
 	t.raised(tr, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, t.Shadows.ControlShadow, s)
 	switch {
+	case t.glass || t.gel:
+		// the ring round the glass or the gel stands for the border (s.ring)
 	case o.Invalid:
 		tr.BorderColor(cl.Up)
 	case *open:
 		tr.BorderColor(cl.ColorAccent500)
 		t.Shadows.Ring.Apply(tr)
 	}
-	if tr.Pressed() && !o.Disabled {
+	if tr.Pressed() && !o.Disabled && !t.gel {
 		tr.Scale(0.99, 0.99)
 	}
 	text := ""
@@ -562,13 +574,19 @@ func DatePicker(c *ui.Context, date *time.Time, o DatePickerOptions) ui.Element 
 		}
 		tr.Value(text)
 	}
-	tr.FontSize(m.FieldFs).FontWeight(500).TextColor(cl.Text).Children(func() {
+	tr.FontSize(fs).FontWeight(weight).TextColor(fg).Children(func() {
 		if text == "" {
 			ui.Text(c, or(o.Placeholder, "Pick a date")).TextColor(cl.Muted).FontWeight(400).SingleLine().Ellipsis("…").Shrink(1)
 		} else {
-			ui.Text(c, text).SingleLine().Ellipsis("…").Shrink(1).FontFeatures("tnum")
+			l := ui.Text(c, text).SingleLine().Ellipsis("…").Shrink(1).FontFeatures("tnum")
+			if t.gel {
+				gelSpot(tr, 0, l)
+			}
 		}
-		ui.Icon(c, iconCalendar).TextColor(cl.Muted)
+		ic := ui.Icon(c, iconCalendar).TextColor(cl.Muted)
+		if t.gel {
+			gelSpot(tr, 1, ic)
+		}
 	})
 
 	ui.PopoverBase(c, tr, open, func(panel ui.Element) {

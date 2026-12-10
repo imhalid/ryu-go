@@ -106,10 +106,14 @@ func Kbd(c *ui.Context, keys ...string) ui.Element {
 	fs := float32(FsBase) * 0.8
 	return ui.Row(c).AlignItems(ui.Center).Gap(0.3 * fs).Children(func() {
 		for _, k := range keys {
-			e := ui.Box(c).Center().MinWidth(1.8*fs).Height(1.8*fs).Padding(0, 0.45*fs).Radius(0.4*fs).
-				LinearGradient(InOklch(ui.LinearGradient{Angle: 180, From: cl.ControlTop, To: cl.ControlBottom})).
-				Border(0.5, cl.ControlBorder)
-			t.Shadows.ControlShadow.Apply(e)
+			e := ui.Box(c).Center().MinWidth(1.8*fs).Height(1.8*fs).Padding(0, 0.45*fs).Radius(0.4 * fs)
+			if t.glass {
+				t.glassy(e, glassColors(t, ui.Color{}, false), raisedState{radius: 0.4 * fs})
+			} else {
+				e.LinearGradient(InOklch(ui.LinearGradient{Angle: 180, From: cl.ControlTop, To: cl.ControlBottom})).
+					Border(0.5, cl.ControlBorder)
+				t.Shadows.ControlShadow.Apply(e)
+			}
 			e.Children(func() {
 				ui.Text(c, k).TextColor(cl.Text2).FontSize(fs).FontWeight(500).NoWrap().FontFeatures("tnum")
 			})

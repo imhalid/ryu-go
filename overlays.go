@@ -1,6 +1,7 @@
 package ryugo
 
 import (
+	"math"
 	"slices"
 	"time"
 
@@ -140,12 +141,16 @@ func Dialog(c *ui.Context, open *bool, o DialogOptions, body func()) ui.Element 
 		burnArm = burn
 		card, head := t.panelContent(c, open, o, body, false, t.R(RadiusLg))
 		burnArm = prev
+		// as it settles it is set down: pressed a little flat, and a light
+		// runs once along its top edge
+		d, landing := landed(c, panel, open, 200*time.Millisecond)
 		if !burn.burning {
-			s := 0.94 + 0.06*p
-			card.Translate(0, 10*(1-p)).Scale(s, s).Opacity(clamp01(p))
+			s, q := 0.94+0.06*p, squash(d, 0.01)
+			card.Translate(0, 10*(1-p)).Scale(s*(1+0.4*q), s*(1-q)).Opacity(clamp01(p))
 		}
-		// as it settles, one wide swell runs out from its middle
-		landWave(c, panel, card, open, 200*time.Millisecond, 0.5, 0.5)
+		if landing {
+			t.landLight(card, d, false, t.R(RadiusLg))
+		}
 		if burn.burning {
 			burn.draw(c, t, card, time.Duration((1-p)*float32(burnFor)))
 		}
@@ -231,39 +236,119 @@ func Sheet(c *ui.Context, open *bool, o DialogOptions, body func()) ui.Element {
 		backdrop.AlignItems(ui.End).Justify(ui.Stretch).Background(t.Colors.Scrim.Alpha(clamp01(p)))
 		panel.Width(w).MaxWidthPercent(100).FillHeight()
 		card, _ := t.panelContent(c, open, o, body, true, 0)
-		card.TransformOrigin(0, 0.5).Translate((w+24)*(1-p), 0).Rotate(2 * (1 - p))
-		// as it lands, one wide swell runs on from the edge that came in first
-		landWave(c, panel, card, open, 260*time.Millisecond, 0, 0.5)
+		// as it lands it gives against the window's edge, pressed in from
+		// its leading edge while its far edge stays on the window's, and a
+		// light runs once down its leading edge
+		d, landing := landed(c, panel, open, 400*time.Millisecond)
+		q := squash(d, 0.008)
+		card.TransformOrigin(0, 0.5).Translate((w+24)*(1-p)+w*q, 0).Rotate(2*(1-p)).Scale(1-q, 1)
+		if landing {
+			t.landLight(card, d, true, 0)
+		}
 	})
 }
 
-// panelWave is when a Dialog's or a Sheet's panel opened, and whether it
-// has sent its wave.
-type panelWave struct {
-	waveState
-	opened time.Time
-	sent   bool
-}
+// panelLanding is when a Dialog's or a Sheet's panel opened.
+type panelLanding struct{ opened time.Time }
 
-// landWave sends one wavePanel wave through card from (fx, fy), shares of
-// its box, after it has been open for `after`: as its spring settles, not
-// as it starts. The state lives on panel, which is built while the panel
-// shows; a panel opened again as it closes waves again.
-func landWave(c *ui.Context, panel, card ui.Element, open *bool, after time.Duration, fx, fy float32) {
-	st := ui.Local(panel, "wave", func() panelWave { return panelWave{} })
+// landFor is how long a panel's landing plays: the light's run along its
+// edge; the squash is over well before.
+const landFor = 700 * time.Millisecond
+
+// landed says how long ago the panel landed, `after` it opened (as its
+// spring settles, not as it starts), and whether its landing still plays,
+// asking for frames until it is over. The state lives on panel, which is
+// built while the panel shows; a panel opened again as it closes lands
+// again. With less motion it never lands.
+func landed(c *ui.Context, panel ui.Element, open *bool, after time.Duration) (time.Duration, bool) {
+	st := ui.Local(panel, "landing", func() panelLanding { return panelLanding{} })
+	now := c.Now()
 	switch {
 	case !*open:
-		st.opened, st.sent = time.Time{}, false
+		st.opened = time.Time{}
+		return 0, false
+	case c.Preferences().ReduceMotion:
+		return 0, false
 	case st.opened.IsZero():
-		st.opened = c.Now()
-		c.After(after)
-	case !st.sent && c.Now().Sub(st.opened) >= after:
-		st.sent = true
-		st.send(c, fx, fy)
-	case !st.sent:
-		c.After(after - c.Now().Sub(st.opened))
+		st.opened = now
 	}
-	st.run(c, card, wavePanel)
+	at := st.opened.Add(after)
+	if now.Before(at) {
+		// After answers once: asked again each frame until it comes
+		c.After(at.Sub(now))
+		return 0, false
+	}
+	d := now.Sub(at)
+	if d >= landFor {
+		return 0, false
+	}
+	c.AnimationFrame()
+	return d, true
+}
+
+// squash is how much a panel that landed d ago is pressed flat along the
+// way it came, as a share of its size: out to about amp at once, a small
+// give back past rest, settled in ~450 ms. Nothing goes the other way
+// first: it lands moving, so the first give is already toward rest.
+func squash(d time.Duration, amp float32) float32 {
+	x := d.Seconds()
+	if x <= 0 || x >= 0.45 {
+		return 0
+	}
+	return amp * 1.6 * float32(math.Sin(2*math.Pi/0.32*x)*math.Exp(-8*x))
+}
+
+// landLight paints the light that runs once along a panel's edge as it
+// lands, d into its run: along the top edge from left to right, or down
+// the leading edge (a Sheet's) from top to bottom. A thin core with a
+// narrow glow, a bright head and a tail fading behind it, entering and
+// leaving past the ends, on one curve; in the accent, lifted toward white
+// in the dark theme, where it would sink into the card.
+func (t *Tokens) landLight(card ui.Element, d time.Duration, down bool, radius float32) {
+	f := float32(d) / float32(landFor)
+	f = f * f * (3 - 2*f)
+	head := -0.2 + 1.45*f
+	// on a light card a whitened light is lost: there it keeps the accent
+	lift, core, glow := float32(0.1), float32(0.9), float32(0.14)
+	if t.Dark {
+		lift, core, glow = 0.65, 0.85, 0.1
+	}
+	light := Mix(t.Colors.ColorAccent400, ui.RGB(255, 255, 255), lift)
+	band := func(alpha float32) ui.LinearGradient {
+		const n, tail, ahead = 48, 0.4, 0.07
+		stops := make([]ui.GradientStop, n+1)
+		for i := range stops {
+			at := float32(i) / n
+			u, a := at-head, float32(0)
+			switch {
+			case u <= 0 && u > -tail:
+				a = (u + tail) / tail
+				a *= a
+			case u > 0 && u < ahead:
+				a = 1 - u/ahead
+			}
+			stops[i] = ui.GradientStop{Color: light.Alpha(alpha * a), At: at}
+		}
+		g := ui.LinearGradient{Angle: 90, Stops: stops}
+		if down {
+			g.Angle = 180
+		}
+		return g
+	}
+	card.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		r = ui.Rect{X: r.X + 0.5, Y: r.Y + 0.5, W: r.W - 1, H: r.H - 1}
+		rad := min(radius, r.W/2, r.H/2)
+		var path ui.Path
+		if down {
+			x, y0, y1 := r.X, r.Y, r.Y+r.H
+			path.MoveTo(x+rad, y0).QuadTo(x, y0, x, y0+rad).LineTo(x, y1-rad).QuadTo(x, y1, x+rad, y1)
+		} else {
+			y, x0, x1 := r.Y, r.X, r.X+r.W
+			path.MoveTo(x0, y+rad).QuadTo(x0, y, x0+rad, y).LineTo(x1-rad, y).QuadTo(x1, y, x1, y+rad)
+		}
+		p.StrokePathGradient(&path, 6, band(glow))
+		p.StrokePathGradient(&path, 1, band(core))
+	})
 }
 
 // layer paints a floating panel: the card surface, the pop shadow.
@@ -664,7 +749,7 @@ func (t *Tokens) tipLook(tip ui.Element) {
 	cl := t.Colors
 	tip.MaxWidth(260).Padding(6, 10).Radius(t.R(RadiusItem)).IgnoreInput(true)
 	t.raised(tip, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder,
-		t.Shadows.ControlShadow.With(t.Shadows.ShadowRaised...), raisedState{})
+		t.Shadows.ControlShadow.With(t.Shadows.ShadowRaised...), raisedState{radius: t.R(RadiusItem)})
 }
 
 // tipText is a tooltip's words.

@@ -17,7 +17,7 @@ type waveCase struct {
 	from func(fx, fy float32) bool
 }
 
-// Dialogs, Sheets, a Switch, Segmented, Chat and a dropped card each send
+// A Switch, Segmented, Chat and a dropped card each send
 // one wave as something lands in them, which settles and stops asking for
 // frames; without Options.Waves or with Reduce Motion, none.
 func TestElementWaves(t *testing.T) {
@@ -26,24 +26,12 @@ func TestElementWaves(t *testing.T) {
 	waveSent = func(fx, fy float32) { sent = append(sent, [2]float32{fx, fy}) }
 
 	cases := func() []waveCase {
-		var dialog, sheet, on bool
+		var on bool
 		var view int
 		msgs := []ChatMessage{{ID: "1", Author: "Ada", Text: "Hi"}}
 		steps := []string{"One", "Two", "Three"}
 		var list ui.ListState
 		return []waveCase{
-			{name: "dialog",
-				build: func(c *ui.Context) {
-					Dialog(c.Key("d"), &dialog, DialogOptions{Title: "Rename"}, func() { ui.Text(c, "Body") })
-				},
-				act:  func(t *testing.T, tt *ui.Tester) { dialog = true; tt.Frame() },
-				from: func(fx, fy float32) bool { return fx == 0.5 && fy == 0.5 }},
-			{name: "sheet",
-				build: func(c *ui.Context) {
-					Sheet(c.Key("s"), &sheet, DialogOptions{Title: "Details"}, func() { ui.Text(c, "Body") })
-				},
-				act:  func(t *testing.T, tt *ui.Tester) { sheet = true; tt.Frame() },
-				from: func(fx, fy float32) bool { return fx == 0 && fy == 0.5 }},
 			{name: "switch",
 				build: func(c *ui.Context) { Switch(c.Key("sw"), &on, SwitchOptions{Label: "Sync"}) },
 				act: func(t *testing.T, tt *ui.Tester) {

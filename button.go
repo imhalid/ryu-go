@@ -35,23 +35,65 @@ type ButtonOptions struct {
 	Disabled bool
 	// Block stretches the button across the row.
 	Block bool
+	// Glass makes this button a drop of liquid glass, as a scope with
+	// Options.Glass makes all of them: clear, tinted with Color, or the
+	// color's own when Solid. It swells under the pointer and gives when
+	// held, and what is under its edge bends.
+	//
+	//	ryugo.Button(c.Key("share"), "Share", ryugo.ButtonOptions{Color: t.Colors.Accent, Glass: true})
+	Glass bool
+	// Gel makes this button a drop of gel, as a scope with Options.Gel
+	// makes all of them: neutral, tinted with Color (Solid: deep in the
+	// color, a light label), or a dark wine for Danger. Its corners are
+	// about a quarter of its height, its label large in it.
+	//
+	//	ryugo.Button(c.Key("install"), "Install", ryugo.ButtonOptions{Color: t.Colors.Accent, Variant: ryugo.Solid, Gel: true})
+	Gel bool
+	// Arrow points one end of a gel button (Gel, or a scope's Options.Gel):
+	// back, as a tag pointing left, or forward, pointing right. Other faces
+	// stay pills.
+	Arrow Arrow
 }
 
 // Button is a raised pill button: a single kind, as tall as the fields of
-// the same size step (control-h). Clicked reports that it was pressed.
+// the same size step (control-h), a drop of liquid glass (Glass, or a
+// scope's Options.Glass), or a drop of gel (Gel, or a scope's Options.Gel),
+// which can point an end (Arrow). Clicked reports that it was pressed.
 //
 //	if ryugo.Button(c.Key("export"), "Export", ryugo.ButtonOptions{Color: t.Colors.Accent, Variant: ryugo.Solid}).Clicked() {
 //		...
 //	}
 func Button(c *ui.Context, label string, o ButtonOptions) ui.Element {
 	t := sizedFrom(c, o.Size)
+	switch {
+	case o.Gel && !t.gel:
+		t = scoped(c, Options{Size: o.Size, Gel: true})
+	case o.Glass && !t.glass:
+		t = scoped(c, Options{Size: o.Size, Glass: true})
+	}
 	m := t.Metrics
 
 	e := ui.ButtonBase(c).Label(label).Center().Height(m.BtnH).Gap(m.BtnGap).Radius(t.Pill(m.BtnH)).Cursor(ui.CursorPointer)
-	if o.IconOnly {
+	switch {
+	case o.IconOnly:
 		e.Width(m.BtnH)
-	} else {
+	case t.gel:
+		// gel holds its large label with room on either side; a point
+		// takes a little more on its end, the label partly in it
+		h := m.BtnH
+		start, end := 0.75*h, 0.75*h
+		switch o.Arrow {
+		case ArrowBack:
+			start += 0.18 * h
+		case ArrowForward:
+			end += 0.18 * h
+		}
+		e.Padding(0, end, 0, start)
+	default:
 		e.Padding(0, m.BtnPx)
+	}
+	if t.gel {
+		e.Radius(t.gelRadius(m.BtnH))
 	}
 	if o.Block {
 		e.FillWidth()
@@ -59,6 +101,9 @@ func Button(c *ui.Context, label string, o ButtonOptions) ui.Element {
 	off := o.Disabled || o.Loading
 	e.Disabled(o.Disabled)
 	s := raisedState{hovered: e.Hovered() && !off, pressed: e.Pressed() && !off, focus: e.FocusVisible(), disabled: o.Disabled}
+	if t.gel {
+		s.radius, s.arrow = t.gelRadius(m.BtnH), o.Arrow
+	}
 
 	text, solid := t.buttonFace(e, o.Color, o.Variant, o.Danger, s)
 	if o.Loading {
@@ -84,16 +129,31 @@ func Button(c *ui.Context, label string, o ButtonOptions) ui.Element {
 		pressSound(k, x, w)
 	}
 
-	e.TextColor(text).FontSize(m.BtnFs).FontWeight(600).LetterSpacing(-0.01 * m.BtnFs)
+	fs := m.BtnFs
+	if t.gel {
+		fs = gelFontSize(m.BtnH)
+		gelLabel(e, t.buttonGel(o.Color, o.Variant, o.Danger), m.BtnH)
+	} else {
+		e.TextColor(text).FontSize(fs).FontWeight(600).LetterSpacing(-0.01 * fs)
+	}
 	e.Children(func() {
 		switch {
 		case o.Loading:
-			Spinner(c, SpinnerOptions{Size: m.BtnFs, Color: text})
+			sp := Spinner(c, SpinnerOptions{Size: fs, Color: text})
+			if t.gel {
+				gelSpot(e, 1, sp)
+			}
 		case o.Icon != nil:
-			ui.Icon(c, o.Icon)
+			ic := ui.Icon(c, o.Icon)
+			if t.gel {
+				gelSpot(e, 1, ic)
+			}
 		}
 		if !o.IconOnly {
-			ui.Text(c, label).NoWrap()
+			l := ui.Text(c, label).NoWrap()
+			if t.gel {
+				gelSpot(e, 0, l)
+			}
 		}
 	})
 	return e
@@ -106,12 +166,22 @@ func Button(c *ui.Context, label string, o ButtonOptions) ui.Element {
 // default), in state s, and gives the color of its label and whether it is solid.
 func (t *Tokens) buttonFace(e ui.Element, tint ui.Color, variant Variant, danger bool, s raisedState) (text ui.Color, solid bool) {
 	cl := t.Colors
+	if t.gel {
+		pal := t.buttonGel(tint, variant, danger)
+		t.gelFace(e, pal, s)
+		return pal.text, variant == Solid || tint == (ui.Color{}) && danger && variant != Soft
+	}
 	solid = variant == Solid
 	if tint == (ui.Color{}) && danger {
 		tint = cl.Up
 		solid = variant != Soft
 	}
 	text = cl.Text
+	if t.glass {
+		pal := glassColors(t, tint, solid)
+		t.glassy(e, pal, s)
+		return pal.text, solid
+	}
 	switch {
 	case tint == (ui.Color{}):
 		t.raised(e, t.controlGradient(cl.ControlTop, cl.ControlBottom), cl.ControlBorder, t.Shadows.ControlShadow, s)
@@ -131,6 +201,17 @@ func (t *Tokens) buttonFace(e ui.Element, tint ui.Color, variant Variant, danger
 		text = Mix(cl.Text, tint, 0.5)
 	}
 	return text, solid
+}
+
+// buttonGel is the gel of a button of color tint and variant: Danger with
+// no tint a dark wine, Solid unless Soft.
+func (t *Tokens) buttonGel(tint ui.Color, variant Variant, danger bool) gelPalette {
+	wine := false
+	solid := variant == Solid
+	if tint == (ui.Color{}) && danger {
+		tint, wine, solid = t.Colors.Up, variant != Soft, variant != Soft
+	}
+	return gelColors(t, tint, solid, wine)
 }
 
 func sizedFrom(c *ui.Context, s Size) *Tokens {
