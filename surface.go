@@ -11,7 +11,8 @@ import (
 // well. Components are painted with these two functions and don't write
 // their own gradients. With Options.Glass the raised material is liquid
 // glass instead (glass.go): raised draws it, and a component whose glass
-// moves or melts draws it itself (glassPill, glassKnob, SplitButton).
+// moves or melts draws it itself (glassPill, glassKnob, SplitButton). With
+// Options.Gel it is gel (gel.go), which raised draws too.
 
 // raisedState is the interaction state of a raised surface.
 type raisedState struct {
@@ -22,6 +23,11 @@ type raisedState struct {
 	radius float32
 	ring   ui.Color
 	lifted bool
+	// In gel (Options.Gel) only: the corners left square, a bit each from
+	// the top left, clockwise (a segment joined to the next), and an arrow
+	// pointing an end.
+	square uint8
+	arrow  Arrow
 }
 
 // controlGradient is the background of a raised control (CSS --control):
@@ -58,6 +64,11 @@ func brighten(g ui.LinearGradient, f float32) ui.LinearGradient {
 // in light and lightens it in dark (ControlHover), pressing moves it down 1px and darkens it; keyboard
 // focus puts the ring in place of the shadow.
 func (t *Tokens) raised(e ui.Element, g ui.LinearGradient, border ui.Color, shadow Shadow, s raisedState) {
+	if t.gel {
+		// gel in place of the raised material: neutral, as the control is
+		t.gelFace(e, gelColors(t, ui.Color{}, false, false), s)
+		return
+	}
 	if t.glass {
 		// liquid glass in place of the raised material: clear, as the
 		// neutral control is; a tinted control asks for its own (buttonFace)

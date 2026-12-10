@@ -42,18 +42,22 @@ func SplitButton(c *ui.Context, label string, o SplitButtonOptions) ui.SplitButt
 	p := ui.SplitButton(c, "") // its label is the Button's content, below
 	g, act, arrow := p.Group, p.Button, p.Arrow
 	r := t.Pill(m.BtnH)
+	if t.gel {
+		r = t.gelRadius(m.BtnH)
+	}
 	// the face is the segments', each its own: the group, MyGo's, draws none
 	g.Background(ui.Color{}).Border(0, ui.Color{}).Radius(r).Height(m.BtnH).Disabled(o.Disabled)
 	act.Label(label).Disabled(o.Disabled || o.ActionDisabled)
 	if o.MenuLabel != "" {
 		arrow.Label(o.MenuLabel)
 	}
-	if o.Glass || t.glass {
+	if (o.Glass || t.glass) && !t.gel {
 		glassSplit(c, t, p, label, o)
 		return p
 	}
-	segment := func(e ui.Element, off bool, radius ...float32) (text ui.Color) {
-		s := raisedState{hovered: e.Hovered() && !off, pressed: e.Pressed() && !off, focus: e.FocusVisible(), disabled: off}
+	// square is the corners a segment of gel leaves square, where it meets the other
+	segment := func(e ui.Element, off bool, square uint8, radius ...float32) (text ui.Color) {
+		s := raisedState{hovered: e.Hovered() && !off, pressed: e.Pressed() && !off, focus: e.FocusVisible(), disabled: off, radius: r, square: square}
 		text, solid := t.buttonFace(e, o.Color, o.Variant, false, s)
 		e.Radius(radius...).Height(m.BtnH).Cursor(ui.CursorPointer)
 		if x, w, ok := ripple(c, e, s.pressed, e.Clicked() && !off); ok && t.sounds {
@@ -65,15 +69,21 @@ func SplitButton(c *ui.Context, label string, o SplitButtonOptions) ui.SplitButt
 		}
 		return text
 	}
-	text := segment(act, o.Disabled || o.ActionDisabled, r, 0, 0, r)
-	act.Center().Gap(m.BtnGap).Padding(0, m.BtnPx).TextColor(text).FontSize(m.BtnFs).FontWeight(600).LetterSpacing(-0.01 * m.BtnFs)
+	text := segment(act, o.Disabled || o.ActionDisabled, 0b0110, r, 0, 0, r)
+	act.Center().Gap(m.BtnGap)
+	if t.gel {
+		act.Padding(0, 0.6*m.BtnH)
+		gelLabel(act, t.buttonGel(o.Color, o.Variant, false), m.BtnH)
+	} else {
+		act.Padding(0, m.BtnPx).TextColor(text).FontSize(m.BtnFs).FontWeight(600).LetterSpacing(-0.01 * m.BtnFs)
+	}
 	act.Children(func() {
 		if o.Icon != nil {
 			ui.Icon(c, o.Icon)
 		}
 		ui.Text(c, label).NoWrap()
 	})
-	segment(arrow, o.Disabled, 0, r, r, 0)
+	segment(arrow, o.Disabled, 0b1001, 0, r, r, 0)
 	arrow.Center().Width(m.BtnH * 0.9).TextColor(text)
 	return p
 }

@@ -779,3 +779,52 @@ func TestGlassSwitch(t *testing.T) {
 		t.Fatal("the switch didn't turn the glass off")
 	}
 }
+
+// The Gel card walks its steps with its pointed buttons, its Select
+// chooses, and the header's Gel switch turns gel on for every page.
+func TestGelCard(t *testing.T) {
+	s := New()
+	tt := ui.NewTester(s.View, 1180, 2600)
+	tt.Advance(100 * time.Millisecond)
+	if err := tt.Click("Next"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if err := tt.Click("Next"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if err := tt.Click("Back"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if s.GelStep != 1 {
+		t.Fatalf("the steps are at %d", s.GelStep)
+	}
+	if err := tt.Click("Kind"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(400 * time.Millisecond)
+	if err := tt.Click("Badge"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(400 * time.Millisecond)
+	if s.GelKind != "Badge" {
+		t.Fatalf("the Select chose %q", s.GelKind)
+	}
+	if s.Gel {
+		t.Fatal("the gallery starts with gel on")
+	}
+	if err := tt.Click("Gel"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if !s.Gel {
+		t.Fatal("the switch didn't turn gel on")
+	}
+	// every page builds with gel on
+	for p := 0; p < 7; p++ {
+		s.Page = p
+		tt.Advance(100 * time.Millisecond)
+	}
+}

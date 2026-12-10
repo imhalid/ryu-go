@@ -32,8 +32,9 @@ type waveLook struct {
 }
 
 var (
-	// a pressed button: ~36 DIPs from crest to crest, e^−5 left after 0.7 s
-	wavePress = waveLook{speed: 240, freq: 42, decay: 7, amp: 1.8, glow: 0.1, margin: 8}
+	// a pressed button: ~36 DIPs from crest to crest, e^−5 left after 0.7 s;
+	// its margin holds a gel button's glow (gelMargin) whole
+	wavePress = waveLook{speed: 240, freq: 42, decay: 7, amp: 1.8, glow: 0.1, margin: gelMargin}
 	// a dropped card landing, its lifted shadow with it
 	waveLand = waveLook{speed: 300, freq: 36, decay: 8, amp: 1.6, glow: 0.08, margin: 40}
 	// a chat bubble growing out of its tail corner: its row grows open
